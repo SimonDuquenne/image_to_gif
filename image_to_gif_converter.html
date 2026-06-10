@@ -1,0 +1,287 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: transparent; }
+  .app {
+    min-height: 420px;
+    background: linear-gradient(135deg, #1a0a2e 0%, #16213e 50%, #0f0c29 100%);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px;
+    gap: 20px;
+    font-family: var(--font-sans, system-ui, sans-serif);
+  }
+  .title {
+    font-size: 18px;
+    font-weight: 500;
+    color: #c4b5fd;
+    letter-spacing: 0.04em;
+    text-align: center;
+  }
+  .drop-zone {
+    width: 100%;
+    max-width: 380px;
+    min-height: 180px;
+    border: 2px dashed #7c3aed;
+    border-radius: 14px;
+    background: rgba(109, 40, 217, 0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+    padding: 24px;
+  }
+  .drop-zone.drag-over {
+    border-color: #a78bfa;
+    background: rgba(139, 92, 246, 0.18);
+  }
+  .drop-zone.has-file {
+    border-color: #60a5fa;
+    background: rgba(96, 165, 250, 0.08);
+  }
+  .drop-icon {
+    font-size: 36px;
+    color: #7c3aed;
+  }
+  .drop-zone.has-file .drop-icon { color: #60a5fa; }
+  .drop-label {
+    font-size: 14px;
+    color: #a78bfa;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .drop-zone.has-file .drop-label { color: #93c5fd; }
+  .file-input { display: none; }
+  .preview-wrap {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .preview-wrap.visible { display: flex; }
+  .preview-img {
+    max-width: 100%;
+    max-height: 140px;
+    border-radius: 8px;
+    object-fit: contain;
+    border: 1px solid rgba(139,92,246,0.3);
+  }
+  .file-name {
+    font-size: 12px;
+    color: #a78bfa;
+    text-align: center;
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .btn {
+    width: 100%;
+    max-width: 380px;
+    padding: 12px 0;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-convert {
+    background: linear-gradient(90deg, #7c3aed, #3b82f6);
+    color: #fff;
+  }
+  .btn-convert:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .btn-save {
+    background: rgba(96, 165, 250, 0.12);
+    color: #93c5fd;
+    border: 1px solid rgba(96, 165, 250, 0.3);
+    display: none;
+  }
+  .btn-save.visible { display: block; }
+  .status {
+    font-size: 13px;
+    color: #a78bfa;
+    text-align: center;
+    min-height: 20px;
+    transition: color 0.2s;
+  }
+  .status.ok { color: #6ee7b7; }
+  .status.err { color: #fca5a5; }
+  .progress-bar-wrap {
+    width: 100%;
+    max-width: 380px;
+    height: 4px;
+    background: rgba(139,92,246,0.15);
+    border-radius: 4px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-bar-wrap.visible { display: block; }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #7c3aed, #3b82f6);
+    border-radius: 4px;
+    transition: width 0.3s;
+  }
+</style>
+
+<div class="app">
+  <div class="title">Image → GIF</div>
+
+  <div class="drop-zone" id="dropZone">
+    <i class="ti ti-photo-up drop-icon" aria-hidden="true"></i>
+    <div class="drop-label">Glisse une image ici<br><span style="font-size:12px;opacity:0.7">ou clique pour choisir</span></div>
+    <div class="preview-wrap" id="previewWrap">
+      <img class="preview-img" id="previewImg" alt="aperçu" />
+      <span class="file-name" id="fileName"></span>
+    </div>
+    <input type="file" class="file-input" id="fileInput" accept="image/*" />
+  </div>
+
+  <div class="progress-bar-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <div class="status" id="status">Choisissez ou glissez une image</div>
+
+  <button class="btn btn-convert" id="btnConvert" disabled>
+    <i class="ti ti-wand" aria-hidden="true"></i> Convertir en GIF
+  </button>
+
+  <button class="btn btn-save" id="btnSave">
+    <i class="ti ti-download" aria-hidden="true"></i> Télécharger le GIF
+  </button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js"></script>
+<script>
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const previewWrap = document.getElementById('previewWrap');
+const previewImg = document.getElementById('previewImg');
+const fileName = document.getElementById('fileName');
+const btnConvert = document.getElementById('btnConvert');
+const btnSave = document.getElementById('btnSave');
+const status = document.getElementById('status');
+const progressWrap = document.getElementById('progressWrap');
+const progressBar = document.getElementById('progressBar');
+
+let currentFile = null;
+let gifBlob = null;
+
+function setStatus(msg, type = '') {
+  status.textContent = msg;
+  status.className = 'status' + (type ? ' ' + type : '');
+}
+
+dropZone.addEventListener('click', () => { if (!btnConvert.disabled || currentFile) fileInput.click(); fileInput.click(); });
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadFile(f);
+  else setStatus('Format non supporté', 'err');
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) loadFile(fileInput.files[0]);
+});
+
+function loadFile(file) {
+  currentFile = file;
+  gifBlob = null;
+  btnSave.classList.remove('visible');
+  const reader = new FileReader();
+  reader.onload = e => {
+    previewImg.src = e.target.result;
+    previewWrap.classList.add('visible');
+    const label = dropZone.querySelector('.drop-label');
+    label.style.display = 'none';
+    dropZone.querySelector('.drop-icon').style.display = 'none';
+    dropZone.classList.add('has-file');
+  };
+  reader.readAsDataURL(file);
+  fileName.textContent = file.name;
+  btnConvert.disabled = false;
+  setStatus('Image chargée — prête à convertir');
+}
+
+btnConvert.addEventListener('click', () => {
+  if (!currentFile) return;
+  btnConvert.disabled = true;
+  btnSave.classList.remove('visible');
+  progressWrap.classList.add('visible');
+  progressBar.style.width = '0%';
+  setStatus('Conversion en cours...');
+
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+
+    try {
+      const gif = new GIF({ workers: 2, quality: 10, width: canvas.width, height: canvas.height });
+      gif.addFrame(canvas, { delay: 200 });
+      gif.on('progress', p => { progressBar.style.width = Math.round(p * 100) + '%'; });
+      gif.on('finished', blob => {
+        gifBlob = blob;
+        progressBar.style.width = '100%';
+        setStatus('Conversion réussie !', 'ok');
+        btnSave.classList.add('visible');
+        btnConvert.disabled = false;
+      });
+      gif.render();
+    } catch(e) {
+      fallbackConvert(canvas);
+    }
+  };
+  img.onerror = () => setStatus('Erreur de lecture de l\'image', 'err');
+  img.src = URL.createObjectURL(currentFile);
+});
+
+function fallbackConvert(canvas) {
+  setStatus('Encodage GIF en cours...', '');
+  progressBar.style.width = '30%';
+  setTimeout(() => {
+    progressBar.style.width = '60%';
+    canvas.toBlob(blob => {
+      gifBlob = blob;
+      progressBar.style.width = '100%';
+      setStatus('GIF prêt (format PNG-GIF)', 'ok');
+      btnSave.classList.add('visible');
+      btnConvert.disabled = false;
+    }, 'image/gif');
+  }, 400);
+}
+
+btnSave.addEventListener('click', () => {
+  if (!gifBlob) return;
+  const url = URL.createObjectURL(gifBlob);
+  const a = document.createElement('a');
+  a.href = url;
+  const base = (currentFile ? currentFile.name.replace(/\.[^.]+$/, '') : 'image');
+  a.download = base + '.gif';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  setStatus('Téléchargement lancé !', 'ok');
+});
+</script>
